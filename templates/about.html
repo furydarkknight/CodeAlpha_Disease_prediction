@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}About — SymptomMatch ML{% endblock %}
+
+{% block content %}
+<section class="container page-section">
+  <div class="page-header">
+    <p class="eyebrow">Project &amp; Author</p>
+    <h1>About SymptomMatch ML</h1>
+    <p class="lead-text">
+      Built for <strong>CodeAlpha Internship — Task 4: Disease Prediction from Medical Data</strong>, demonstrating an end-to-end scikit-learn classification pipeline wrapped in a transparent, privacy-preserving Flask web application.
+    </p>
+  </div>
+
+  <div class="info-grid">
+    <article class="card">
+      <h2>Internship Task &amp; Dataset Note</h2>
+      <p>
+        The CodeAlpha Task 4 brief introduces structured medical classification using algorithms such as SVM, Logistic Regression, Random Forest, and XGBoost, listing Heart Disease, Diabetes, and Breast Cancer (UCI ML Repository) as example datasets.
+      </p>
+      <p>
+        This project applies that same multi-class classification workflow (comparing Logistic Regression, RBF SVM, and Random Forest against a Dummy baseline) to the Kaggle/Symbipredict-style symptom dataset (<code>symbipredict_2022.csv</code>), mapping 132 binary symptoms to 41 disease labels.
+      </p>
+    </article>
+
+    <article class="card">
+      <h2>Author &amp; Repository</h2>
+      <dl class="detail-list">
+        <div>
+          <dt>Author</dt>
+          <dd><strong>Yash Singhla</strong></dd>
+        </div>
+        <div>
+          <dt>Program</dt>
+          <dd>B.Tech CST, MAIT (Maharaja Agrasen Institute of Technology)</dd>
+        </div>
+        <div>
+          <dt>Internship</dt>
+          <dd>CodeAlpha — Machine Learning (Task 4)</dd>
+        </div>
+        <div>
+          <dt>Source Code</dt>
+          <dd>
+            <a href="https://github.com/furydarkknight/CodeAlpha_Disease_prediction" target="_blank" rel="noopener noreferrer">
+              github.com/furydarkknight/CodeAlpha_Disease_prediction
+            </a>
+          </dd>
+        </div>
+      </dl>
+    </article>
+  </div>
+
+  <article class="card section-spacer">
+    <h2>Privacy &amp; Safety Principles</h2>
+    <ul class="clean-list">
+      <li><strong>Zero server-side health data storage:</strong> Selected symptoms are evaluated in-memory for the active request only. No database, analytics, or third-party trackers are used.</li>
+      <li><strong>Browser-only history:</strong> Your recent comparison history lives strictly in your browser's <code>localStorage</code> and can be wiped with one click.</li>
+      <li><strong>Rule-based red-flag alerts:</strong> Urgent symptom warnings are triggered by explicit, deterministic rules—never left to model probabilities.</li>
+      <li><strong>Radical honesty on limitations:</strong> Full dataset duplication and near-neighbor findings are surfaced prominently in <a href="{{ url_for('model_info') }}">Model Info</a>.</li>
+    </ul>
+  </article>
+</section>
+{% endblock %}

@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% block title %}SymptomMatch ML — Educational Symptom Explorer{% endblock %}
+
+{% block content %}
+<section class="container hero-strip">
+  <div class="hero-copy">
+    <p class="eyebrow" data-i18n="hero_eyebrow">CodeAlpha Internship Project &middot; Educational Demo</p>
+    <h1 data-i18n="hero_title">Symptom-to-Disease Match Explorer</h1>
+    <p class="hero-subtitle" data-i18n="hero_subtitle">
+      Explore how a Logistic Regression classifier maps 132 binary symptoms to model match scores across 41 labels.
+      Built for machine learning education &mdash; never for medical decisions.
+    </p>
+  </div>
+
+  <div class="quick-demos" aria-label="Quick-start demo profiles">
+    <span class="quick-demos-label" data-i18n="quick_demos_label">Try a demo:</span>
+    <div class="quick-demos-list">
+      {% for demo in demo_profiles %}
+      <button
+        type="button"
+        class="demo-chip"
+        data-demo-id="{{ demo.id }}"
+        data-demo-symptoms='{{ demo.symptoms | tojson }}'
+        title="{{ demo.subtitle }}"
+      >
+        <span class="demo-chip-title">{{ demo.title }}</span>
+        <span class="demo-chip-sub">{{ demo.symptoms | length }} symptom{{ 's' if demo.symptoms | length != 1 else '' }}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Red-flag urgent symptom banner (rule-based, NOT model-based) -->
+<div class="container">
+  <div id="red-flag-banner" class="red-flag-banner" role="alert" hidden>
+    <div class="red-flag-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+    </div>
+    <div class="red-flag-content">
+      <strong>Some selected symptoms can be urgent. Please contact a doctor or local emergency services.</strong>
+      <ul id="red-flag-reasons" class="red-flag-reasons"></ul>
+    </div>
+  </div>
+</div>
+
+<section class="container workspace-grid">
+  <!-- Left Column: Search + Body Area Symptom Browser -->
+  <div class="card browser-card">
+    <div class="search-box-wrap">
+      <label for="symptom-search" class="sr-only" data-i18n="search_label">Search 132 symptoms</label>
+      <span class="search-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+      </span>
+      <input
+        id="symptom-search"
+        type="search"
+        class="search-input"
+        placeholder="Search 132 symptoms (typo-tolerant, e.g. itching, feets, chest pain)..."
+        data-i18n-placeholder="search_placeholder"
+        autocomplete="off"
+      >
+      <button type="button" id="search-clear-btn" class="search-clear-btn" aria-label="Clear search" hidden>
+        &times;
+      </button>
+    </div>
+
+    <div class="browser-header">
+      <h2 class="section-title" data-i18n="categories_heading">Browse by body area</h2>
+      <span id="visible-count-badge" class="muted-badge">132 shown</span>
+    </div>
+
+    <div class="category-tabs" role="tablist" aria-label="Body area symptom categories">
+      <button type="button" role="tab" class="cat-tab is-active" data-category="all" aria-selected="true">
+        <span class="cat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        </span>
+        <span>All</span>
+        <span class="cat-count">{{ symptoms | length }}</span>
+      </button>
+      {% for cat in categories %}
+      <button type="button" role="tab" class="cat-tab" data-category="{{ cat.id }}" aria-selected="false" title="{{ cat.description }}">
+        <span class="cat-icon" aria-hidden="true">
+          {% if cat.icon == 'thermometer' %}
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+          {% elif cat.icon == 'droplet' %}
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+          {% elif cat.icon == 'brain' %}
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+          {% elif cat.icon == 'eye' %}
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          {% elif cat.icon == 'heart-pulse' %}
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          {% elif cat.icon == 'stomach' %}
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="12" rx="8" ry="6"/><path d="M8 12h8"/></svg>
+          {% elif cat.icon == 'flask' %}
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 18l-5-9V3"/></svg>
+          {% elif cat.icon == 'bone' %}
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5l7-7z"/></svg>
+          {% else %}
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
+          {% endif %}
+        </span>
+        <span>{{ cat.short_name }}</span>
+      </button>
+      {% endfor %}
+    </div>
+
+    <div id="symptom-grid" class="symptom-grid" role="group" aria-label="Available symptoms">
+      <!-- Populated cleanly via JS from embedded catalog -->
+    </div>
+
+    <div id="symptom-empty-search" class="empty-search-state" hidden>
+      <p>No symptoms matched your search.</p>
+      <button type="button" id="reset-search-btn" class="btn btn-outline btn-sm">Show all symptoms</button>
+    </div>
+  </div>
+
+  <!-- Right Column: Selected Tray + Results + Explainability + Narrow Down + History -->
+  <div class="results-column">
+    <!-- Selected symptoms card -->
+    <section class="card selected-card" aria-labelledby="selected-heading">
+      <div class="card-top-row">
+        <div class="title-with-count">
+          <h2 id="selected-heading" class="section-title" data-i18n="selected_heading">Selected symptoms</h2>
+          <span id="selected-counter" class="count-pill">0 selected</span>
+        </div>
+        <button type="button" id="clear-symptoms-btn" class="btn btn-ghost btn-sm" disabled data-i18n="clear_all">Clear all</button>
+      </div>
+
+      <div id="selected-chips" class="selected-chips" aria-live="polite">
+        <p class="empty-chips-hint">Tap symptoms on the left or choose a quick demo above.</p>
+      </div>
+
+      <div id="few-symptoms-hint" class="gentle-hint" hidden>
+        <span aria-hidden="true">&#9432;</span>
+        <span>Add more symptoms (3+ recommended) for a clearer model match.</span>
+      </div>
+
+      <div class="predict-action-row desktop-predict-row">
+        <button type="button" id="predict-btn" class="btn btn-primary btn-block" disabled data-i18n="predict_btn">
+          Predict Top Matches
+        </button>
+      </div>
+    </section>
+
+    <!-- Results Card (also print target) -->
+    <section id="results-card" class="card results-card" aria-labelledby="results-heading">
+      <div class="card-top-row">
+        <div>
+          <h2 id="results-heading" class="section-title" data-i18n="results_heading">Top model match scores</h2>
+          <p class="micro-note" data-i18n="results_subnote">Model match scores, not calibrated probabilities or diagnoses</p>
+        </div>
+        <div id="export-actions" class="export-actions" hidden>
+          <button type="button" id="copy-summary-btn" class="btn btn-outline btn-sm" data-i18n="copy_summary">Copy summary</button>
+          <button type="button" id="print-pdf-btn" class="btn btn-outline btn-sm" data-i18n="download_pdf">Download PDF</button>
+        </div>
+      </div>
+
+      <!-- Empty state -->
+      <div id="results-empty" class="results-empty">
+        <div class="empty-illustration" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+          </svg>
+        </div>
+        <p>Select at least 1 symptom and press <strong>Predict Top Matches</strong> to inspect the Logistic Regression model's output.</p>
+      </div>
+
+      <!-- Loading skeleton -->
+      <div id="results-loading" class="results-loading" hidden aria-label="Loading prediction">
+        <div class="skeleton-bar"></div>
+        <div class="skeleton-bar short"></div>
+        <div class="skeleton-bar"></div>
+        <div class="skeleton-bar short"></div>
+        <div class="skeleton-bar"></div>
+      </div>
+
+      <!-- Prediction output container -->
+      <div id="results-body" hidden>
+        <!-- Print-only header -->
+        <div class="print-only-meta">
+          <p><strong>SymptomMatch ML &mdash; Educational Report</strong></p>
+          <p>Selected symptoms: <span id="print-symptoms-list"></span></p>
+          <p class="print-disclaimer">{{ disclaimer }}</p>
+        </div>
+
+        <div id="inconclusive-banner" class="inconclusive-banner" hidden>
+          <strong>Inconclusive &mdash; the model is unsure</strong>
+          <p id="inconclusive-reason"></p>
+        </div>
+
+        <ol id="predictions-list" class="predictions-list" aria-label="Top 5 model match scores"></ol>
+
+        <!-- Why this result? Explainability -->
+        <div id="explain-section" class="sub-panel">
+          <div class="sub-panel-header">
+            <h3 data-i18n="why_heading">Why this result?</h3>
+            <span id="explain-target-badge" class="muted-badge"></span>
+          </div>
+          <p class="micro-note">Symptoms that pushed this result the most (Logistic Regression coefficient &times; input):</p>
+          <ul id="explain-list" class="explain-list"></ul>
+        </div>
+
+        <!-- Narrow it down smart suggestions -->
+        <div id="narrow-section" class="sub-panel" hidden>
+          <div class="sub-panel-header">
+            <h3 data-i18n="narrow_heading">Narrow it down</h3>
+          </div>
+          <p class="micro-note">Tap a symptom below to add it and re-run &mdash; chosen by coefficient difference among top candidates:</p>
+          <div id="narrow-list" class="narrow-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Side-by-side comparison card -->
+    <section id="compare-card" class="card compare-card" hidden aria-labelledby="compare-heading">
+      <div class="card-top-row">
+        <h2 id="compare-heading" class="section-title">Side-by-side comparison</h2>
+        <button type="button" id="close-compare-btn" class="btn btn-ghost btn-sm">Close</button>
+      </div>
+      <div id="compare-grid" class="compare-grid"></div>
+    </section>
+
+    <!-- Browser-only localStorage History -->
+    <section class="card history-card" aria-labelledby="history-heading">
+      <div class="card-top-row">
+        <div>
+          <h2 id="history-heading" class="section-title" data-i18n="history_heading">Recent history (browser-only)</h2>
+          <p class="micro-note">Stored locally in your browser. Never sent to a server.</p>
+        </div>
+        <button type="button" id="clear-history-btn" class="btn btn-ghost btn-sm" hidden data-i18n="clear_history">Clear history</button>
+      </div>
+      <ul id="history-list" class="history-list">
+        <li class="history-empty">No recent predictions saved yet.</li>
+      </ul>
+    </section>
+  </div>
+</section>
+
+<!-- Sticky mobile action tray so Predict is always reachable at 360px -->
+<div class="mobile-sticky-tray" aria-label="Mobile symptom actions">
+  <span id="mobile-selected-counter" class="mobile-tray-count">0 selected</span>
+  <button type="button" id="mobile-predict-btn" class="btn btn-primary btn-sm" disabled data-i18n="predict_btn">
+    Predict Top Matches
+  </button>
+</div>
+
+<script id="symptom-catalog-data" type="application/json">{{ symptoms | tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/predictor.js') }}" defer></script>
+{% endblock %}

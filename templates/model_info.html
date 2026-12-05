@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Model Info &amp; Limitations — SymptomMatch ML{% endblock %}
+
+{% block content %}
+<section class="container page-section">
+  <div class="page-header">
+    <p class="eyebrow">Model Card &amp; Evaluation</p>
+    <h1>{{ info.model_name }} Classifier &amp; Honest Limitations</h1>
+    <p class="lead-text">
+      Complete transparency on dataset provenance, cross-validation methodology, reality checks, and why 100% CV accuracy does <strong>not</strong> mean clinical readiness.
+    </p>
+  </div>
+
+  <!-- Honest Limitations Banner (always prominent) -->
+  <article class="card warning-card section-spacer">
+    <div class="warning-card-header">
+      <h2>Critical Limitations &mdash; Read Before Interpreting Scores</h2>
+      <span class="disclaimer-pill">Not Clinically Validated</span>
+    </div>
+    <p class="lead-small">
+      Although cross-validation achieved 1.000 on the deduplicated split, a trivial nearest-neighbor copy rule also scored 100%, and 93.9% of original rows were exact duplicates. <strong>Good CV scores do not mean this model works for real patients.</strong>
+    </p>
+    <ul class="clean-list">
+      {% for item in info.limitations %}
+      <li>{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </article>
+
+  <!-- Key Specs Grid -->
+  <div class="stats-grid section-spacer">
+    <div class="card stat-card">
+      <span class="stat-label">Selected Algorithm</span>
+      <strong class="stat-value">{{ info.model_name }}</strong>
+      <span class="stat-sub">scikit-learn {{ info.library_versions['scikit-learn'] }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Input Features</span>
+      <strong class="stat-value">{{ info.n_features }}</strong>
+      <span class="stat-sub">Binary 0/1 symptoms (1 always zero: fluid_overload)</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Disease Labels</span>
+      <strong class="stat-value">{{ info.n_classes }}</strong>
+      <span class="stat-sub">Closed list; no "none of these" option</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Unique Training Rows</span>
+      <strong class="stat-value">{{ info.training_data.unique_examples_used_for_final_fit }}</strong>
+      <span class="stat-sub">{{ info.training_data.exact_duplicate_rows_removed }} exact duplicates removed (93.9%)</span>
+    </div>
+  </div>
+
+  <!-- Plain-language How it works -->
+  <article class="card section-spacer">
+    <h2>How It Works (Plain Language)</h2>
+    <div class="flow-steps">
+      <div class="flow-step">
+        <span class="step-num">1</span>
+        <h3>Symptom Selection</h3>
+        <p>You choose from 132 binary symptoms (for example, itching or skin rash). Unknown names are rejected by the server.</p>
+      </div>
+      <div class="flow-step">
+        <span class="step-num">2</span>
+        <h3>132-Length Vector</h3>
+        <p>Selected symptoms become <code>1</code> and unselected symptoms become <code>0</code> in a 132-column DataFrame matching the exact training order.</p>
+      </div>
+      <div class="flow-step">
+        <span class="step-num">3</span>
+        <h3>Logistic Regression</h3>
+        <p>Each disease class has 132 learned weights (<code>coef_</code>). Multiplying weights by your 0/1 vector produces scores across all 41 labels.</p>
+      </div>
+      <div class="flow-step">
+        <span class="step-num">4</span>
+        <h3>Safety &amp; Clarity Checks</h3>
+        <p>Scores are ranked into the Top 5. Rule-based red flags and low-confidence thresholds guard against overconfident displays.</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- How the model was built timeline -->
+  <article class="card section-spacer">
+    <h2>How the Model Was Built</h2>
+    <p class="muted-text">
+      Dataset: Kaggle / Symbipredict-style symptom dataset (<code>{{ info.training_data.source_file }}</code>). Note: while the CodeAlpha task brief lists Heart Disease, Diabetes, and Breast Cancer (UCI) as example datasets, this implementation uses a 132-symptom multi-class dataset with the same classification workflow.
+    </p>
+    <ol class="timeline">
+      <li>
+        <strong>1. Deduplication &amp; Hygiene</strong>
+        <span>Loaded 4,961 rows (121 per class) &rarr; removed 4,657 exact duplicates (93.9%) &rarr; retained 304 unique symptom patterns (5&ndash;10 per disease, median 7). Fixed spacing typos in 4 column names and kept repeated <code>fluid_overload</code> column separately.</span>
+      </li>
+      <li>
+        <strong>2. 5-Fold Stratified Cross-Validation</strong>
+        <span>Evaluated Dummy baseline, Logistic Regression, SVM (RBF kernel), and Random Forest on the 304 unique rows (seed 42).</span>
+      </li>
+      <li>
+        <strong>3. Nearest-Neighbor Reality Check</strong>
+        <span>{{ (info.reality_check.share_heldout_examples_with_training_near_twin * 100) | round(1) }}% of held-out examples had a training example differing by at most 1 symptom, and a copy-nearest-neighbor rule also scored 100% &mdash; proving the CV score is optimistic and likely reflects synthetic/template-like data.</span>
+      </li>
+      <li>
+        <strong>4. Model Selection &amp; Serialization</strong>
+        <span>Selected Logistic Regression (tied highest Macro F1 = 1.000, fast, linear &amp; explainable via <code>coef_</code>) and saved with <code>joblib</code> alongside <code>model_metadata.json</code>.</span>
+      </li>
+    </ol>
+  </article>
+
+  <!-- Cross-Validation Table -->
+  <article class="card section-spacer">
+    <h2>Cross-Validation Comparison (5-Fold Stratified, 304 Unique Examples)</h2>
+    <p class="micro-note">
+      Test folds hold roughly 1.5 examples per disease, so zero errors in CV must be interpreted alongside the reality check above.
+    </p>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Accuracy (mean &plusmn; std)</th>
+            <th>Balanced Acc.</th>
+            <th>Macro F1</th>
+            <th>Weighted F1</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in cv_results %}
+          <tr class="{% if row.model == 'Logistic Regression' %}is-highlighted{% endif %}">
+            <td><strong>{{ row.model }}</strong>{% if row.model == 'Logistic Regression' %} <span class="muted-badge">Selected</span>{% endif %}</td>
+            <td>{{ row.accuracy_mean }} &plusmn; {{ row.accuracy_std }}</td>
+            <td>{{ row.balanced_accuracy_mean }} &plusmn; {{ row.balanced_accuracy_std }}</td>
+            <td>{{ row.macro_f1_mean }} &plusmn; {{ row.macro_f1_std }}</td>
+            <td>{{ row.weighted_f1_mean }} &plusmn; {{ row.weighted_f1_std }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <!-- Evaluation Charts -->
+  <div class="charts-grid section-spacer">
+    <article class="card chart-card">
+      <h2>CV Model Comparison</h2>
+      <p class="micro-note">Comparison across Dummy baseline, Logistic Regression, SVM, and Random Forest.</p>
+      <img
+        src="{{ url_for('static', filename='img/cv_model_comparison.png') }}"
+        alt="Bar chart and per-fold scatter plot comparing cross-validation accuracy, balanced accuracy, macro F1, and weighted F1 across four models."
+        class="eval-chart"
+        loading="lazy"
+      >
+    </article>
+    <article class="card chart-card">
+      <h2>Confusion Matrix (Logistic Regression)</h2>
+      <p class="micro-note">Combined held-out fold predictions across all 41 disease labels (304 unique patterns).</p>
+      <img
+        src="{{ url_for('static', filename='img/confusion_matrix_best_model.png') }}"
+        alt="41 by 41 confusion matrix for held-out predictions of the Logistic Regression model."
+        class="eval-chart"
+        loading="lazy"
+      >
+    </article>
+  </div>
+
+  <!-- Library Versions -->
+  <article class="card section-spacer">
+    <h2>Training &amp; Runtime Environment Versions</h2>
+    <div class="versions-row">
+      {% for pkg, ver in info.library_versions.items() %}
+      <span class="version-pill"><code>{{ pkg }}</code> <strong>{{ ver }}</strong></span>
+      {% endfor %}
+    </div>
+  </article>
+</section>
+{% endblock %}
